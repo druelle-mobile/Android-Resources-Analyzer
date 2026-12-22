@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Appli de test</string>
+    <string name="hello_world">Bonjour</string>
+    <string name="unused_string">Jamais affiché</string>
+</resources>

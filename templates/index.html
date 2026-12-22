@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android Resource Analyzer</title>
+<style>
+
+  :root {
+    --bg-primary: #0f1117;
+    --bg-secondary: #161922;
+    --bg-tertiary: #1c1f2e;
+    --bg-hover: #252a3a;
+    --bg-active: #2d3348;
+    --border: #2a2e3f;
+    --border-light: #363b50;
+    --text-primary: #e4e6ef;
+    --text-secondary: #9498ad;
+    --text-muted: #5f637a;
+    --accent: #6c5ce7;
+    --accent-light: #a29bfe;
+    --green: #00cec9;
+    --green-dim: #00b8944d;
+    --red: #ff6b6b;
+    --red-dim: #ff6b6b3d;
+    --orange: #ffa94d;
+    --orange-dim: #ffa94d3d;
+    --yellow: #ffd43b;
+    --blue: #4dabf7;
+    --pink: #f06595;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow: 0 2px 12px rgba(0,0,0,.35);
+    --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Header ──────────────────────────────────────────── */
+  header {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  header .logo {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  header .logo span { color: var(--accent-light); }
+  header .project-path {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--bg-tertiary);
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+  header .stats-bar {
+    margin-left: auto;
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+  }
+  header .stat { display: flex; align-items: center; gap: 5px; }
+  header .stat .dot { width: 8px; height: 8px; border-radius: 50%; }
+  header .dot-used { background: var(--green); }
+  header .dot-unused { background: var(--red); }
+  header .dot-cascade { background: var(--orange); }
+
+  /* ─── Main layout ─────────────────────────────────────── */
+  .app-layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ─── Sidebar ─────────────────────────────────────────── */
+  .sidebar {
+    width: 220px;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+  .sidebar-section {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-section:last-child { border-bottom: none; }
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    padding: 0 16px 8px;
+  }
+  .tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    transition: all .15s;
+    font-family: var(--sans);
+  }
+  .tab-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .tab-btn.active { background: var(--bg-active); color: var(--text-primary); font-weight: 500; }
+  .tab-btn .tab-icon { font-size: 15px; width: 20px; text-align: center; }
+  .tab-btn .tab-badge {
+    margin-left: auto;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-muted);
+  }
+  .tab-btn .tab-badge.has-unused { color: var(--red); font-weight: 500; }
+
+  /* ─── Content area ────────────────────────────────────── */
+  .content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Toolbar ─────────────────────────────────────────── */
+  .toolbar {
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .search-box {
+    flex: 1;
+    max-width: 400px;
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 8px 12px 8px 34px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: var(--sans);
+    outline: none;
+    transition: border-color .2s;
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box::before {
+    content: '⌕';
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 15px;
+  }
+  .filter-group { display: flex; gap: 4px; }
+  .filter-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: var(--sans);
+    font-weight: 500;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .filter-btn:hover { border-color: var(--border-light); color: var(--text-primary); }
+  .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .filter-btn.active-green { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+  .filter-btn.active-red { background: var(--red-dim); border-color: var(--red); color: var(--red); }
+  .filter-btn.active-orange { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
+  .count-label {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  /* ─── Filter controls ──────────────────────────────────── */
+  .filter-select {
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: var(--sans);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    cursor: pointer;
+    outline: none;
+  }
+  .filter-select:focus { border-color: var(--accent); }
+  .filter-select option { background: var(--bg-secondary); }
+
+  .toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: var(--radius);
+    white-space: nowrap;
+  }
+  .toggle-label:hover { color: var(--text-primary); }
+  .toggle-label input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+  }
+
+  .test-badge {
+    display: inline-block;
+    padding: 1px 5px;
+    margin-left: 6px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--yellow);
+    background: rgba(255,212,59,.15);
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+
+  .module-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+    background: rgba(77,171,247,.12);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent-light); }
+
+  /* ─── Table ───────────────────────────────────────────── */
+  .table-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead { position: sticky; top: 0; z-index: 2; }
+  th {
+    background: var(--bg-tertiary);
+    padding: 10px 16px;
+    text-align: left;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  th:hover { color: var(--text-primary); }
+  td {
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tr:hover td { background: var(--bg-hover); }
+  tr.row-unused td { background: var(--red-dim); }
+  tr.row-unused:hover td { background: #ff6b6b22; }
+  tr.row-cascade td { background: var(--orange-dim); }
+  tr.row-cascade:hover td { background: #ffa94d22; }
+
+  .name-cell {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent-light);
+    cursor: pointer;
+  }
+  .name-cell:hover { text-decoration: underline; }
+  .file-cell {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .status-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+  .status-used { background: var(--green-dim); color: var(--green); }
+  .status-unused { background: var(--red-dim); color: var(--red); }
+  .status-unused_cascade { background: var(--orange-dim); color: var(--orange); }
+  .type-badge {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-tertiary);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .qualifier-badge {
+    font-size: 10px;
+    color: var(--blue);
+    background: rgba(77,171,247,.15);
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 4px;
+  }
+  .color-preview {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid var(--border-light);
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+
+  /* ─── Detail panel (right) ────────────────────────────── */
+  .detail-panel {
+    width: 0;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    transition: width .25s ease;
+    flex-shrink: 0;
+  }
+  .detail-panel.open { width: 420px; }
+  .detail-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: var(--bg-secondary);
+    z-index: 1;
+  }
+  .detail-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--mono);
+    word-break: break-all;
+  }
+  .detail-close {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px;
+  }
+  .detail-close:hover { color: var(--text-primary); }
+  .detail-body { padding: 16px 20px; }
+  .detail-section { margin-bottom: 20px; }
+  .detail-section h4 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+  .detail-row .label { color: var(--text-secondary); }
+  .detail-row .val { font-family: var(--mono); font-size: 12px; text-align: right; max-width: 250px; word-break: break-all; }
+  .dep-list { list-style: none; }
+  .dep-list li {
+    padding: 5px 8px;
+    margin: 3px 0;
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background .15s;
+  }
+  .dep-list li:hover { background: var(--bg-hover); }
+  .dep-list .dep-status { font-size: 9px; }
+  .cascade-chain {
+    background: var(--bg-tertiary);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 6px 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.8;
+    color: var(--orange);
+  }
+  .cascade-chain .arrow { color: var(--text-muted); margin: 0 4px; }
+  .deletion-box {
+    background: var(--red-dim);
+    border: 1px solid rgba(255,107,107,.3);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--red);
+    line-height: 1.6;
+  }
+
+  /* ─── Dashboard ───────────────────────────────────────── */
+  .dashboard { padding: 24px; overflow-y: auto; flex: 1; }
+  .dash-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .dash-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+  }
+  .dash-card h4 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+  .dash-card .big-num {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .dash-card .sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .num-green { color: var(--green); }
+  .num-red { color: var(--red); }
+  .num-orange { color: var(--orange); }
+
+  .dash-table-section { margin-bottom: 28px; }
+  .dash-table-section h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cat-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .cat-bar-label { width: 160px; color: var(--text-secondary); }
+  .cat-bar-track {
+    flex: 1;
+    height: 20px;
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+  }
+  .cat-bar-used { background: var(--green); opacity: .7; transition: width .5s ease; }
+  .cat-bar-unused { background: var(--red); opacity: .7; transition: width .5s ease; }
+  .cat-bar-cascade { background: var(--orange); opacity: .7; transition: width .5s ease; }
+  .cat-bar-nums {
+    width: 120px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* ─── Deletion plan tab ───────────────────────────────── */
+  .deletion-section { margin-bottom: 20px; }
+  .deletion-section h4 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .deletion-item {
+    padding: 8px 12px;
+    background: var(--bg-tertiary);
+    border-radius: 4px;
+    margin: 4px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .deletion-item .action { flex: 1; }
+  .deletion-item .del-status { font-size: 10px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+  /* Loading */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div style="color:var(--text-secondary);font-size:14px">Analyzing project...</div>
+</div>
+
+<header>
+  <div class="logo">
+    <span>⬡</span> Android Resource Analyzer
+  </div>
+  <div class="project-path" id="projectPath"></div>
+  <div class="stats-bar" id="statsBar"></div>
+</header>
+
+<div class="app-layout">
+  <nav class="sidebar" id="sidebar"></nav>
+
+  <main class="content" id="mainContent">
+    <!-- Dashboard or table will be injected here -->
+  </main>
+
+  <aside class="detail-panel" id="detailPanel">
+    <div class="detail-header">
+      <h3 id="detailTitle"></h3>
+      <button class="detail-close" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </aside>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let summaryData = null;
+let currentTab = 'dashboard';
+let currentFilter = 'all'; // all|used|unused|unused_cascade
+let currentSearch = '';
+let currentSort = 'name';
+let currentSortOrder = 'asc';
+let currentModule = ''; // empty = all modules
+let excludeTests = true; // default: hide test classes
+let entriesCache = {};
+
+// ─── API calls ───────────────────────────────────────────────────────────────
+async function api(path) {
+  const r = await fetch(path);
+  return r.json();
+}
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+async function init() {
+  summaryData = await api('/api/summary');
+  const pathLabel = document.getElementById('projectPath');
+  pathLabel.textContent = summaryData.project_root.split(/[\\/]/).pop();
+  pathLabel.title = summaryData.project_root;
+  renderStatsBar(summaryData.stats);
+  renderSidebar(summaryData.tabs, summaryData.stats);
+  switchTab('dashboard');
+  document.getElementById('loading').classList.add('hidden');
+}
+
+function renderStatsBar(stats) {
+  const bar = document.getElementById('statsBar');
+  bar.innerHTML = `
+    <div class="stat"><div class="dot dot-used"></div> ${stats.used} used</div>
+    <div class="stat"><div class="dot dot-unused"></div> ${stats.unused} unused</div>
+    <div class="stat"><div class="dot dot-cascade"></div> ${stats.unused_cascade} cascade</div>
+  `;
+}
+
+function renderSidebar(tabs, stats) {
+  const sb = document.getElementById('sidebar');
+  let html = '<div class="sidebar-section"><div class="sidebar-label">Overview</div>';
+  html += `<button class="tab-btn active" onclick="switchTab('dashboard')" data-tab="dashboard">
+    <span class="tab-icon">📊</span> Dashboard</button>`;
+  html += `<button class="tab-btn" onclick="switchTab('deletion')" data-tab="deletion">
+    <span class="tab-icon">🗑️</span> Deletion Plan</button>`;
+  html += '</div><div class="sidebar-section"><div class="sidebar-label">Resources</div>';
+
+  for (const tab of tabs) {
+    if (tab.id === 'dashboard') continue;
+    let total = 0, unused = 0;
+    for (const cat of tab.categories) {
+      const cs = stats.by_category[cat];
+      if (cs) {
+        total += cs.total;
+        unused += (cs.unused || 0) + (cs.unused_cascade || 0);
+      }
+    }
+    if (total === 0) continue;
+    const badgeClass = unused > 0 ? 'tab-badge has-unused' : 'tab-badge';
+    const badgeText = unused > 0 ? `${unused}` : `${total}`;
+    html += `<button class="tab-btn" onclick="switchTab('${tab.id}')" data-tab="${tab.id}">
+      <span class="tab-icon">${tab.icon}</span> ${tab.label}
+      <span class="${badgeClass}">${badgeText}</span>
+    </button>`;
+  }
+  html += '</div>';
+  sb.innerHTML = html;
+}
+
+// ─── Tab switching ───────────────────────────────────────────────────────────
+async function switchTab(tabId) {
+  currentTab = tabId;
+  currentFilter = 'all';
+  currentSearch = '';
+  currentSort = 'name';
+  currentSortOrder = 'asc';
+  currentModule = '';
+  closeDetail();
+
+  // Update sidebar active state
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabId);
+  });
+
+  const main = document.getElementById('mainContent');
+
+  if (tabId === 'dashboard') {
+    await renderDashboard(main);
+  } else if (tabId === 'deletion') {
+    await renderDeletionPlan(main);
+  } else {
+    const tab = summaryData.tabs.find(t => t.id === tabId);
+    if (tab) await renderEntryTable(main, tab);
+  }
+}
+
+// ─── Dashboard ───────────────────────────────────────────────────────────────
+async function renderDashboard(container) {
+  const stats = summaryData.stats;
+  const total = stats.total;
+  const usedPct = total ? Math.round(stats.used / total * 100) : 0;
+  const unusedTotal = (stats.unused || 0) + (stats.unused_cascade || 0);
+
+  let html = '<div class="dashboard">';
+
+  // Summary cards
+  html += '<div class="dash-grid">';
+  html += dashCard('Total Entries', total, '', '');
+  html += dashCard('Used', stats.used, 'num-green', `${usedPct}% of total`);
+  html += dashCard('Unused', stats.unused, 'num-red', 'Direct orphans');
+  html += dashCard('Cascade Unused', stats.unused_cascade, 'num-orange', 'Used only by unused');
+  html += dashCard('Entry Points', summaryData.entry_point_count, '', 'Manifest + code roots');
+  html += dashCard('Parse Errors', summaryData.parse_errors.length, summaryData.parse_errors.length > 0 ? 'num-red' : '', '');
+  html += '</div>';
+
+  // Category breakdown
+  html += '<div class="dash-table-section"><h3>📋 Breakdown by Category</h3>';
+  const cats = Object.entries(stats.by_category).sort((a,b) => {
+    const ua = (a[1].unused||0) + (a[1].unused_cascade||0);
+    const ub = (b[1].unused||0) + (b[1].unused_cascade||0);
+    return ub - ua;
+  });
+  for (const [cat, cs] of cats) {
+    const used = cs.used || 0;
+    const unu = cs.unused || 0;
+    const cas = cs.unused_cascade || 0;
+    const t = cs.total;
+    if (t === 0) continue;
+    const pUsed = (used/t*100).toFixed(0);
+    const pUnu = (unu/t*100).toFixed(0);
+    const pCas = (cas/t*100).toFixed(0);
+    html += `<div class="cat-bar-row">
+      <div class="cat-bar-label">${cat}</div>
+      <div class="cat-bar-track">
+        <div class="cat-bar-used" style="width:${pUsed}%"></div>
+        <div class="cat-bar-unused" style="width:${pUnu}%"></div>
+        <div class="cat-bar-cascade" style="width:${pCas}%"></div>
+      </div>
+      <div class="cat-bar-nums">${used}✓ ${unu}✗ ${cas}⛓</div>
+    </div>`;
+  }
+  html += '</div>';
+
+  // Parse errors
+  if (summaryData.parse_errors.length > 0) {
+    html += '<div class="dash-table-section"><h3 style="color:var(--red)">⚠ Parse Errors</h3>';
+    for (const err of summaryData.parse_errors) {
+      html += `<div style="font-family:var(--mono);font-size:12px;color:var(--text-muted);padding:3px 0">${escHtml(err)}</div>`;
+    }
+    html += '</div>';
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function dashCard(title, num, colorClass, sub) {
+  return `<div class="dash-card">
+    <h4>${title}</h4>
+    <div class="big-num ${colorClass}">${num}</div>
+    ${sub ? `<div class="sub">${sub}</div>` : ''}
+  </div>`;
+}
+
+// ─── Entry table ─────────────────────────────────────────────────────────────
+async function renderEntryTable(container, tab) {
+  const cats = tab.categories.join(',');
+  const modules = summaryData.modules || [];
+  const isClassTab = tab.id === 'classes';
+
+  // Toolbar
+  let html = `<div class="toolbar">
+    <div class="search-box">
+      <input type="text" placeholder="Search ${tab.label}..." oninput="onSearch(this.value, '${cats}')" id="searchInput">
+    </div>
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="setFilter('all','${cats}')">All</button>
+      <button class="filter-btn" onclick="setFilter('used','${cats}')">✓ Used</button>
+      <button class="filter-btn" onclick="setFilter('unused','${cats}')">✗ Unused</button>
+      <button class="filter-btn" onclick="setFilter('unused_cascade','${cats}')">⛓ Cascade</button>
+    </div>`;
+
+  // Module dropdown (only if multiple modules)
+  if (modules.length > 1) {
+    html += `<select class="filter-select" id="moduleSelect" onchange="setModule(this.value,'${cats}')">
+      <option value="">All modules</option>`;
+    for (const mod of modules) {
+      html += `<option value="${escAttr(mod)}">${escHtml(mod)}</option>`;
+    }
+    html += `</select>`;
+  }
+
+  // Test toggle (only for classes tab)
+  if (isClassTab) {
+    html += `<label class="toggle-label" title="Hide test classes (src/test, src/androidTest)">
+      <input type="checkbox" ${excludeTests ? 'checked' : ''} onchange="toggleTests(this.checked,'${cats}')">
+      <span>Hide tests</span>
+    </label>`;
+  }
+
+  html += `<span class="count-label" id="countLabel"></span>
+  </div>`;
+
+  // Table with sortable headers
+  html += '<div class="table-container"><table><thead><tr>';
+
+  const columns = [
+    { key: 'status', label: 'Status' },
+    { key: 'name', label: 'Name' },
+    { key: 'resource_type', label: 'Type' },
+  ];
+
+  if (isClassTab) {
+    columns.push({ key: 'class_kind', label: 'Kind' });
+    columns.push({ key: 'module', label: 'Module' });
+    columns.push({ key: 'qualified_name', label: 'Qualified Name' });
+  } else if (['colors', 'strings', 'dimensions'].includes(tab.id)) {
+    columns.push({ key: 'value', label: 'Value' });
+  }
+
+  columns.push({ key: 'file_path', label: 'File' });
+  columns.push({ key: '_deps', label: 'Deps', nosort: true });
+  columns.push({ key: '_users', label: 'Users', nosort: true });
+
+  for (const col of columns) {
+    if (col.nosort) {
+      html += `<th>${col.label}</th>`;
+    } else {
+      const arrow = currentSort === col.key
+        ? (currentSortOrder === 'asc' ? ' ▲' : ' ▼')
+        : '';
+      html += `<th class="sortable" onclick="toggleSort('${col.key}','${cats}')">${col.label}${arrow}</th>`;
+    }
+  }
+
+  html += '</tr></thead><tbody id="tableBody"></tbody></table></div>';
+
+  container.innerHTML = html;
+  await loadEntries(cats);
+}
+
+async function loadEntries(cats) {
+  let url = `/api/entries?category=${cats}`;
+  if (currentFilter && currentFilter !== 'all') url += `&status=${currentFilter}`;
+  if (currentSearch) url += `&search=${encodeURIComponent(currentSearch)}`;
+  if (currentSort) url += `&sort=${currentSort}&order=${currentSortOrder}`;
+  if (currentModule) url += `&module=${encodeURIComponent(currentModule)}`;
+  if (excludeTests) url += `&exclude_tests=true`;
+
+  const data = await api(url);
+  entriesCache = {};
+  data.entries.forEach(e => entriesCache[e.canonical_ref] = e);
+  renderTableRows(data.entries);
+  document.getElementById('countLabel').textContent = `${data.count} entries`;
+}
+
+function renderTableRows(entries) {
+  const tbody = document.getElementById('tableBody');
+  if (!tbody) return;
+  const isClassTab = currentTab === 'classes';
+  let html = '';
+  for (const e of entries) {
+    const rowClass = e.status === 'unused' ? 'row-unused' : e.status === 'unused_cascade' ? 'row-cascade' : '';
+    const testBadge = e.is_test ? '<span class="test-badge">TEST</span>' : '';
+    html += `<tr class="${rowClass}">`;
+    html += `<td><span class="status-badge status-${e.status}">${statusLabel(e.status)}</span></td>`;
+    html += `<td><span class="name-cell" onclick="showDetail(${escJs(e.canonical_ref)})">${escHtml(e.name)}</span>${testBadge}`;
+    if (e.qualifiers && e.qualifiers.length) {
+      for (const q of e.qualifiers) html += `<span class="qualifier-badge">${escHtml(q)}</span>`;
+    }
+    html += '</td>';
+    html += `<td><span class="type-badge">${e.resource_type}</span></td>`;
+
+    // Context columns
+    if (isClassTab) {
+      html += `<td><span class="type-badge">${e.class_kind || ''}</span></td>`;
+      html += `<td><span class="module-badge">${escHtml(e.module || '')}</span></td>`;
+      html += `<td class="file-cell">${escHtml(e.qualified_name || '')}</td>`;
+    } else if (currentTab === 'colors') {
+      const cv = e.value || '';
+      const isHex = /^#[0-9a-fA-F]{3,8}$/.test(cv);
+      html += `<td>${isHex ? `<span class="color-preview" style="background:${cv}"></span>` : ''}${escHtml(cv)}</td>`;
+    } else if (['strings', 'dimensions'].includes(currentTab)) {
+      html += `<td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-muted)">${escHtml(e.value || '')}</td>`;
+    }
+
+    const locFile = e.location?.file || e.file_path || '';
+    html += `<td class="file-cell" title="${escAttr(locFile)}">${escHtml(locFile)}</td>`;
+    html += `<td style="text-align:center;color:var(--text-muted)">${e.depends_on.length || ''}</td>`;
+    html += `<td style="text-align:center;color:var(--text-muted)">${e.used_by.length || ''}</td>`;
+    html += '</tr>';
+  }
+  const colSpan = isClassTab ? 10 : 8;
+  tbody.innerHTML = html || `<tr><td colspan="${colSpan}" style="text-align:center;padding:40px;color:var(--text-muted)">No entries found</td></tr>`;
+}
+
+function statusLabel(s) {
+  if (s === 'used') return '✓ Used';
+  if (s === 'unused') return '✗ Unused';
+  if (s === 'unused_cascade') return '⛓ Cascade';
+  return s;
+}
+
+// ─── Filters & Sort ─────────────────────────────────────────────────────────
+function setFilter(filter, cats) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-group .filter-btn').forEach(b => {
+    b.classList.remove('active', 'active-green', 'active-red', 'active-orange');
+  });
+  const btns = document.querySelectorAll('.filter-group .filter-btn');
+  const idx = ['all','used','unused','unused_cascade'].indexOf(filter);
+  if (idx >= 0 && btns[idx]) {
+    const cls = ['active','active-green','active-red','active-orange'][idx];
+    btns[idx].classList.add(cls);
+  }
+  loadEntries(cats);
+}
+
+let searchTimeout;
+function onSearch(value, cats) {
+  currentSearch = value;
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => loadEntries(cats), 200);
+}
+
+function toggleSort(key, cats) {
+  if (currentSort === key) {
+    currentSortOrder = currentSortOrder === 'asc' ? 'desc' : 'asc';
+  } else {
+    currentSort = key;
+    currentSortOrder = key === 'status' ? 'asc' : 'asc';
+  }
+  // Re-render table to update header arrows
+  const tab = summaryData.tabs.find(t => t.id === currentTab);
+  if (tab) {
+    const main = document.getElementById('mainContent');
+    renderEntryTable(main, tab);
+  }
+}
+
+function setModule(value, cats) {
+  currentModule = value;
+  loadEntries(cats);
+}
+
+function toggleTests(checked, cats) {
+  excludeTests = checked;
+  loadEntries(cats);
+}
+
+// ─── Detail panel ────────────────────────────────────────────────────────────
+async function showDetail(canonicalRef) {
+  const panel = document.getElementById('detailPanel');
+  const data = await api(`/api/entry/${encodeURIComponent(canonicalRef)}`);
+
+  document.getElementById('detailTitle').textContent = data.name;
+  let html = '';
+
+  // Info section
+  html += '<div class="detail-section"><h4>Information</h4>';
+  html += detailRow('Canonical Ref', data.canonical_ref);
+  html += detailRowHtml('Status', `<span class="status-badge status-${data.status}">${statusLabel(data.status)}</span>`);
+  html += detailRow('Category', data.category);
+  html += detailRow('Type', data.resource_type);
+  if (data.value) html += detailRow('Value', data.value);
+  if (data.qualified_name) html += detailRow('Qualified Name', data.qualified_name);
+  if (data.class_kind) html += detailRow('Kind', data.class_kind);
+  if (data.parent_style) html += detailRow('Parent Style', data.parent_style);
+  if (data.file_path) html += detailRow('File', data.file_path);
+  if (data.location?.line_start) html += detailRow('Lines', `${data.location.line_start} - ${data.location.line_end}`);
+  if (data.qualifiers?.length) html += detailRow('Qualifiers', data.qualifiers.join(', '));
+
+  // Metadata highlights
+  const md = data.metadata || {};
+  if (md.databinding) html += detailRow('DataBinding', 'Yes');
+  if (md.viewbinding_class) html += detailRow('ViewBinding Class', md.viewbinding_class);
+  if (md.manifest_entry_point) html += detailRow('Manifest Entry', 'Yes');
+  if (md.reflection_usage) html += detailRow('Reflection', '⚠ Loaded by name');
+  if (md.entry_point) html += detailRow('Kept Because', md.entry_point);
+  if (md.is_inner) html += detailRow('Inner Class', 'Yes');
+  if (md.sealed_parent) html += detailRow('Sealed Parent', md.sealed_parent);
+  if (md.parents?.length) html += detailRow('Inherits', md.parents.map(p => p.split('.').pop()).join(', '));
+  html += '</div>';
+
+  // Used by
+  if (data.used_by_details?.length) {
+    html += '<div class="detail-section"><h4>Used By (' + data.used_by_details.length + ')</h4><ul class="dep-list">';
+    for (const u of data.used_by_details) {
+      const sc = u.status === 'used' ? '🟢' : u.status === 'unused' ? '🔴' : u.status === 'unused_cascade' ? '🟠' : '⚪';
+      html += `<li onclick="showDetail(${escJs(u.canonical_ref)})">
+        <span class="dep-status">${sc}</span> ${escHtml(u.name)}
+        <span class="type-badge" style="margin-left:auto">${u.category}</span>
+      </li>`;
+    }
+    html += '</ul></div>';
+  }
+
+  // Depends on
+  if (data.depends_on_details?.length) {
+    html += '<div class="detail-section"><h4>Depends On (' + data.depends_on_details.length + ')</h4><ul class="dep-list">';
+    for (const d of data.depends_on_details) {
+      const sc = d.status === 'used' ? '🟢' : d.status === 'unused' ? '🔴' : d.status === 'unused_cascade' ? '🟠' : '⚪';
+      html += `<li onclick="showDetail(${escJs(d.canonical_ref)})">
+        <span class="dep-status">${sc}</span> ${escHtml(d.name)}
+        <span class="type-badge" style="margin-left:auto">${d.category}</span>
+      </li>`;
+    }
+    html += '</ul></div>';
+  }
+
+  // Cascade chains
+  if (data.cascade_chains?.length) {
+    html += '<div class="detail-section"><h4>⛓ Cascade Chain</h4>';
+    for (const chain of data.cascade_chains) {
+      const names = chain.map(r => escHtml(r.split('.').pop()));
+      html += `<div class="cascade-chain">${names.join('<span class="arrow"> → </span>')}</div>`;
+    }
+    html += '</div>';
+  }
+
+  // Deletion instruction
+  if (data.status !== 'used') {
+    html += '<div class="detail-section"><h4>🗑️ Deletion</h4>';
+    const delText = data.deletion_instructions || '';
+    html += `<div class="deletion-box" style="white-space:pre-wrap">${escHtml(delText)}</div>`;
+    html += '</div>';
+  }
+
+  document.getElementById('detailBody').innerHTML = html;
+  panel.classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+function detailRow(label, val) {
+  return detailRowHtml(label, escHtml(String(val)));
+}
+function detailRowHtml(label, html) {
+  return `<div class="detail-row"><span class="label">${label}</span><span class="val">${html}</span></div>`;
+}
+
+// ─── Deletion plan ───────────────────────────────────────────────────────────
+async function renderDeletionPlan(container) {
+  const plan = await api('/api/deletion-plan');
+  let html = '<div class="dashboard">';
+
+  html += '<div class="dash-grid">';
+  html += dashCard('Files to Delete', plan.delete_files.length, 'num-red', '');
+  html += dashCard('XML Entries', plan.remove_xml_elements.length, 'num-orange', 'Lines to remove');
+  html += dashCard('Manual Review', plan.manual_review.length, 'num-orange', 'Not in the script');
+  html += '</div>';
+
+  // Download buttons
+  html += '<div style="display:flex;gap:10px;margin-bottom:24px">';
+  html += '<a href="/api/deletion-script?mode=dry_run" download="cleanup_dry.sh" class="filter-btn" style="text-decoration:none;padding:10px 18px;font-size:13px;display:inline-flex;align-items:center;gap:6px">📥 Download Dry-Run Script</a>';
+  html += '<a href="/api/deletion-script?mode=execute" download="cleanup_exec.sh" class="filter-btn" style="text-decoration:none;padding:10px 18px;font-size:13px;display:inline-flex;align-items:center;gap:6px;border-color:var(--red);color:var(--red)">📥 Download Execute Script</a>';
+  html += '</div>';
+
+  // Warnings
+  if (plan.warnings && plan.warnings.length) {
+    html += '<div class="deletion-section"><h4 style="color:var(--orange)">⚠ Warnings (' + plan.warnings.length + ')</h4>';
+    for (const w of plan.warnings) {
+      html += `<div class="deletion-item" style="border-left:3px solid var(--orange)">
+        <span class="action" style="color:var(--orange)">${escHtml(w)}</span>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  if (plan.delete_files.length) {
+    html += '<div class="deletion-section"><h4>📄 Files to Delete (' + plan.delete_files.length + ')</h4>';
+    for (const f of plan.delete_files) {
+      const sc = f.status === 'unused' ? '🔴' : '🟠';
+      html += `<div class="deletion-item">
+        <span class="del-status">${sc}</span>
+        <span class="action">${escHtml(f.description)}</span>
+        <span class="type-badge">${f.category}</span>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  if (plan.remove_xml_elements.length) {
+    html += '<div class="deletion-section"><h4>📝 XML Entries to Remove (' + plan.remove_xml_elements.length + ')</h4>';
+    for (const x of plan.remove_xml_elements) {
+      const sc = x.status === 'unused' ? '🔴' : '🟠';
+      html += `<div class="deletion-item">
+        <span class="del-status">${sc}</span>
+        <span class="action">${escHtml(x.description)}</span>
+        <span class="type-badge">${x.category}</span>
+      </div>`;
+    }
+    html += '</div>';
+  }
+
+  if (plan.manual_review.length) {
+    html += '<div class="deletion-section"><h4>🔧 Manual Review (' + plan.manual_review.length + ')</h4>';
+    html += '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">The scripts leave these entries alone: check them yourself.</div>';
+    for (const c of plan.manual_review) {
+      html += `<div class="deletion-item" style="border-left:3px solid var(--orange)">
+        <span class="del-status">🟠</span>
+        <span class="action">${escHtml(c.description)}</span>
+        <span class="type-badge">${c.category}</span>
+      </div>`;
+      if (c.warnings) {
+        for (const w of c.warnings) {
+          html += `<div style="font-size:11px;color:var(--orange);padding:2px 0 2px 28px;font-family:var(--mono)">⚠ ${escHtml(w)}</div>`;
+        }
+      }
+    }
+    html += '</div>';
+  }
+
+  if (plan.stats.total_actions === 0) {
+    html += '<div style="text-align:center;padding:60px;color:var(--green);font-size:18px;font-weight:600">✓ No unused resources found!</div>';
+  }
+
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+// ─── Utilities ───────────────────────────────────────────────────────────────
+function escHtml(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+// For HTML attributes
+function escAttr(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+// For a string argument inside an onclick="..." attribute
+function escJs(s) {
+  return escAttr(JSON.stringify(String(s ?? '')));
+}
+
+// ─── Boot ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>

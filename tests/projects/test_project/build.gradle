@@ -1,0 +1,15 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.app'
+
+    defaultConfig {
+        resValue "string", "build_label", "debug"
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+}

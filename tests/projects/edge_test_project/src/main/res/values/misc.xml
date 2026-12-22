@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="test_array">
+        <item>One</item>
+        <item>Two</item>
+    </string-array>
+    <plurals name="item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <dimen name="header_height">48dp</dimen>
+    <dimen name="header_padding">8dp</dimen>
+    <integer name="retry_count">3</integer>
+    <bool name="feature_enabled">true</bool>
+</resources>

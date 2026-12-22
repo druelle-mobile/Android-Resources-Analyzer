@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Edge</string>
+    <string name="empty_string"></string>
+    <string name="welcome_msg">Fish &amp; chips &#8230;</string>
+    <string name="deeply_nested_ref">@string/welcome_msg</string>
+    <string name="header_title">Header</string>
+    <string name="reflected_string">Found by name</string>
+    <string name="state_error">Error</string>
+    <string name="orphan_string">Orphan</string>
+</resources>
