@@ -12,7 +12,7 @@ C'est une analyse statique écrite en Python : elle lit vos sources sans lancer 
 
 ## Démarrage rapide
 
-Python 3.10 ou plus récent est requis. Flask est la seule dépendance.
+Python 3.11 ou plus récent est requis. Flask est la seule dépendance.
 
 ```bash
 git clone https://github.com/druelle-mobile/Android-Resources-Analyzer.git
